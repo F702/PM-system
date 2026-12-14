@@ -1,5 +1,7 @@
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+
+const emptyToUndefined = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? undefined : value)
 
 export class RegisterDto {
   @IsString() @Matches(/^[a-zA-Z0-9_.-]{3,64}$/) username!: string
@@ -33,16 +35,16 @@ export class ProjectDto {
   @IsOptional() @IsString() @MaxLength(4000) note?: string
 }
 export class FinanceDto {
-  @IsOptional() @IsString() projectId?: string
-  @IsOptional() @IsString() contractId?: string
-  @IsOptional() @IsString() @Length(1, 120) contractNo?: string
-  @IsOptional() @IsString() @Length(1, 120) invoiceNo?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsString() projectId?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsString() contractId?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsString() @Length(1, 120) contractNo?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsString() @Length(1, 120) invoiceNo?: string
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(9999999999999999) amount!: number
-  @IsOptional() @IsDateString() signedDate?: string
-  @IsOptional() @IsDateString() expectedPaymentDate?: string
-  @IsOptional() @IsDateString() invoiceDate?: string
-  @IsOptional() @IsDateString() paymentDate?: string
-  @IsOptional() @IsString() @MaxLength(2000) note?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsDateString() signedDate?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsDateString() expectedPaymentDate?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsDateString() invoiceDate?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsDateString() paymentDate?: string
+  @Transform(emptyToUndefined) @IsOptional() @IsString() @MaxLength(2000) note?: string
 }
 export class QuickUpdateDto {
   @IsOptional() @IsIn(['ACTIVE', 'COMPLETED', 'CANCELLED']) status?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
