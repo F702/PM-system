@@ -1,0 +1,282 @@
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.button {
+  white-space: nowrap;
+}
+
+.title,
+.subtitle,
+.section-title,
+.data-table td,
+.field-group label,
+.empty h3,
+.empty p {
+  overflow-wrap: anywhere;
+}
+
+.field-group {
+  min-width: 0;
+}
+
+.field-group .input,
+.field-group .select,
+.field-group .textarea {
+  width: 100%;
+  max-width: 100%;
+}
+
+.form-grid > *,
+.form-layout > *,
+.finance-head > *,
+.kpis > *,
+.kpi {
+  min-width: 0;
+}
+
+.search-large {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: 56px;
+  margin-top: 16px;
+  font-size: 18px;
+}
+
+.list-row > * {
+  min-width: 0;
+}
+
+.list-button {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .form-layout {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .table-wrap {
+    overflow: visible;
+  }
+
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .data-table td {
+    height: auto;
+    border: 0;
+    padding: 3px 35px 3px 0;
+  }
+
+  .data-table td[data-label]:before {
+    content: attr(data-label) ' ';
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .finance-head {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .finance-head .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .finance-head .kpi {
+    padding: 17px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .finance-head .kpi:nth-child(odd) {
+    padding-right: 18px;
+  }
+
+  .finance-head .kpi:nth-child(even) {
+    padding-left: 18px;
+    border-right: 0;
+  }
+
+  .finance-head .kpi:nth-last-child(-n+2) {
+    border-bottom: 0;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .finance-head {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .finance-head .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .page > .heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .page > .heading .actions {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 0;
+    margin-bottom: 0;
+    background: transparent;
+  }
+
+  .detail-hero .actions {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 0;
+    margin: 16px 0 0 !important;
+    background: transparent;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  .list-row {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 12px 0;
+    gap: 4px 12px;
+  }
+
+  .list-row > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .list-row > .subtitle {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .list-row > .arrow {
+    margin-left: auto;
+  }
+
+  .list-button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title arrow" "meta meta";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+
+  .list-button > b {
+    grid-area: title;
+    min-width: 0;
+  }
+
+  .list-button > .subtitle {
+    grid-area: meta;
+    min-width: 0;
+  }
+
+  .list-button > .arrow {
+    grid-area: arrow;
+    margin: 0;
+  }
+
+  .kpi-num {
+    font-size: clamp(28px, 9.3vw, 37px);
+    letter-spacing: -1.8px;
+    overflow-wrap: anywhere;
+  }
+
+  .form-layout > aside {
+    display: block;
+  }
+
+  .tabs {
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    padding-bottom: 12px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .filters > .input,
+  .filters > .button {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .search-large {
+    height: 48px;
+    margin-top: 12px;
+    font-size: 16px;
+  }
+
+  .el-drawer .actions {
+    position: static;
+    margin-top: 24px;
+    margin-bottom: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .el-drawer .actions .button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 359px) {
+  .app-shell {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .tabs {
+    gap: 12px;
+  }
+
+  .tab {
+    font-size: 14px;
+  }
+}
