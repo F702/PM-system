@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 export class ApiError extends Error { constructor(public readonly status: number, message: string) { super(message) } }
-export type CurrentUser = { id: string; username: string; role: 'DEMO' | 'USER' }
+export type CurrentUser = { id: string; username: string; role: 'DEMO' | 'USER'; nickname: string; avatar: string | null }
 export const session = {
   user: ref<CurrentUser | null>(null),
   restored: false,

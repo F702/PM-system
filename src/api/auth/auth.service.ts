@@ -4,18 +4,20 @@ import argon2 from 'argon2'
 import { createHmac, randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
 import { PrismaService } from '../database/prisma.service'
+import { ProfileService, type ProfileUpdate, type ProfileView } from '../profile/profile.service'
+import { sessionTtlMs } from './session'
 
 const SESSION_COOKIE = 'pm_session'
-const SESSION_TTL_MS = 1000 * 60 * 60 * 12
 type PublicUser = Pick<User, 'id' | 'username' | 'role'>
+export type SessionUser = PublicUser & ProfileView
 
 @Injectable()
 export class AuthService {
   private readonly attempts = new Map<string, { count: number; resetAt: number }>()
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly profiles: ProfileService) {}
   private hash(token: string) { return createHmac('sha256', process.env.SESSION_SECRET || 'development-only-session-secret').update(token).digest('hex') }
   private isProduction() { return process.env.NODE_ENV === 'production' }
-  private cookieOptions() { return { httpOnly: true, secure: this.isProduction(), sameSite: 'lax' as const, path: '/', maxAge: SESSION_TTL_MS } }
+  private cookieOptions(maxAge?: number) { return { httpOnly: true, secure: this.isProduction(), sameSite: 'lax' as const, path: '/', ...(maxAge === undefined ? {} : { maxAge }) } }
   private key(req: Request, username: string) { return `${req.ip}|${username.toLowerCase()}` }
   private checkRate(req: Request, username: string) {
     const key = this.key(req, username), now = Date.now(), entry = this.attempts.get(key)
@@ -45,7 +47,7 @@ export class AuthService {
     }
     return user
   }
-  async login(username: string, password: string, req: Request, res: Response) {
+  async login(username: string, password: string, req: Request, res: Response, remember = false) {
     const normalized = username.trim().toLowerCase(); this.checkRate(req, normalized)
     const user = await this.prisma.user.findUnique({ where: { username: normalized } })
     const invalid = !user || user.disabledAt || (user.lockedUntil && user.lockedUntil > new Date()) || !await argon2.verify(user.passwordHash, password)
@@ -55,11 +57,12 @@ export class AuthService {
       throw new UnauthorizedException('用户名或密码不正确')
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0, lockedUntil: null } }); this.clearFailed(req, normalized)
+    const ttl = sessionTtlMs(remember)
     const token = randomBytes(32).toString('base64url')
-    await this.prisma.session.create({ data: { tokenHash: this.hash(token), userId: user.id, expiresAt: new Date(Date.now() + SESSION_TTL_MS) } })
-    res.cookie(SESSION_COOKIE, token, this.cookieOptions())
+    await this.prisma.session.create({ data: { tokenHash: this.hash(token), userId: user.id, expiresAt: new Date(Date.now() + ttl) } })
+    res.cookie(SESSION_COOKIE, token, this.cookieOptions(remember ? ttl : undefined))
     await this.prisma.auditEvent.create({ data: { userId: user.id, action: 'LOGIN', entityType: 'User', entityId: user.id, ip: req.ip } })
-    return this.publicUser(user)
+    return this.withProfile(user)
   }
   async requireUser(req: Request): Promise<PublicUser> {
     const token = req.cookies?.[SESSION_COOKIE]
@@ -78,4 +81,12 @@ export class AuthService {
   async logout(req: Request, res: Response) { const token = req.cookies?.[SESSION_COOKIE]; if (typeof token === 'string') await this.prisma.session.deleteMany({ where: { tokenHash: this.hash(token) } }); res.clearCookie(SESSION_COOKIE, this.cookieOptions()) }
   async changePassword(user: PublicUser, password: string, req: Request, res: Response) { this.requireWritable(user); const hash = await argon2.hash(password, { type: argon2.argon2id }); await this.prisma.$transaction([this.prisma.user.update({ where: { id: user.id }, data: { passwordHash: hash } }), this.prisma.session.deleteMany({ where: { userId: user.id } }), this.prisma.auditEvent.create({ data: { userId: user.id, action: 'CHANGE_PASSWORD', entityType: 'User', entityId: user.id, ip: req.ip } })]); res.clearCookie(SESSION_COOKIE, this.cookieOptions()) }
   publicUser(user: Pick<User, 'id' | 'username' | 'role'>): PublicUser { return { id: user.id, username: user.username, role: user.role } }
+  async profileFor(user: PublicUser): Promise<ProfileView> { return this.profiles.get(user.id, user.username) }
+  async withProfile(user: Pick<User, 'id' | 'username' | 'role'>): Promise<SessionUser> { return { ...this.publicUser(user), ...await this.profileFor(this.publicUser(user)) } }
+  async updateProfile(user: PublicUser, input: ProfileUpdate, req: Request): Promise<ProfileView> {
+    const before = await this.profileFor(user)
+    const profile = await this.profiles.update(user.id, user.username, input)
+    await this.prisma.auditEvent.create({ data: { userId: user.id, action: 'UPDATE_PROFILE', entityType: 'User', entityId: user.id, beforeJson: { nickname: before.nickname, hasAvatar: Boolean(before.avatar) }, afterJson: { nickname: profile.nickname, hasAvatar: Boolean(profile.avatar) }, ip: req.ip } })
+    return profile
+  }
 }

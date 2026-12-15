@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { describe, expect, it } from 'vitest'
-import { FinanceDto, ProjectDto, RegisterDto, ServiceDto } from './auth.dto'
+import { FinanceDto, LoginDto, ProfileDto, ProjectDto, RegisterDto, ServiceDto } from './auth.dto'
 
 describe('public input validation', () => {
   it('rejects weak registration credentials', async () => {
@@ -35,5 +35,18 @@ describe('public input validation', () => {
     expect(input.invoiceDate).toBeUndefined()
     expect(input.paymentDate).toBeUndefined()
     expect(input.note).toBeUndefined()
+  })
+  it('accepts the remember flag on login and rejects non-boolean values', async () => {
+    expect(await validate(Object.assign(new LoginDto(), { username: 'alice', password: 'correct-password', remember: true }))).toHaveLength(0)
+    expect(await validate(Object.assign(new LoginDto(), { username: 'alice', password: 'correct-password' }))).toHaveLength(0)
+    expect(await validate(Object.assign(new LoginDto(), { username: 'alice', password: 'correct-password', remember: 'true' }))).not.toHaveLength(0)
+  })
+  it('validates nickname and inline avatar updates', async () => {
+    const valid = plainToInstance(ProfileDto, { nickname: '  爱丽丝  ', avatar: 'data:image/png;base64,iVBORw0KGgo=' })
+    expect(await validate(valid)).toHaveLength(0)
+    expect(valid.nickname).toBe('爱丽丝')
+    expect(await validate(Object.assign(new ProfileDto(), { nickname: '' }))).not.toHaveLength(0)
+    expect(await validate(Object.assign(new ProfileDto(), { avatar: 'data:image/svg+xml;base64,PHN2Zz4=' }))).not.toHaveLength(0)
+    expect(await validate(Object.assign(new ProfileDto(), { avatar: null }))).toHaveLength(0)
   })
 })

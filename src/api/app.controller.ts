@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express'
 import type { Request, Response } from 'express'
 import * as XLSX from 'xlsx'
 import { AuthService } from './auth/auth.service'
-import { ChangePasswordDto, FinanceDto, LoginDto, NamedItemDto, ProjectDto, ProjectQueryDto, QuickUpdateDto, RegisterDto } from './auth/auth.dto'
+import { ChangePasswordDto, FinanceDto, LoginDto, NamedItemDto, ProfileDto, ProjectDto, ProjectQueryDto, QuickUpdateDto, RegisterDto } from './auth/auth.dto'
 import { Prisma } from '@prisma/client'
 import { PrismaService } from './database/prisma.service'
 import { ManagerService } from './domain/manager.service'
@@ -16,9 +16,16 @@ export class AppController {
   @Get('health/live') live() { return { ok: true } }
   @Get('health/ready') async ready() { await this.prisma.$queryRaw`SELECT 1`; return { ok: true } }
   @Post('auth/register') @HttpCode(201) async register(@Body() body: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) { const user = await this.auth.register(body.username, body.password, req); return { user: await this.auth.login(user.username, body.password, req, res) } }
-  @Post('auth/login') @HttpCode(200) async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) { return { user: await this.auth.login(body.username, body.password, req, res) } }
+  @Post('auth/login') @HttpCode(200) async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) { return { user: await this.auth.login(body.username, body.password, req, res, body.remember === true) } }
   @Post('auth/logout') @HttpCode(204) async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) { await this.auth.logout(req, res) }
-  @Get('auth/me') async me(@Req() req: Request) { return { user: await this.user(req) } }
+  @Get('auth/me') async me(@Req() req: Request) { return { user: await this.auth.withProfile(await this.user(req)) } }
+  @Get('auth/profile') async profile(@Req() req: Request) { return { user: await this.auth.withProfile(await this.user(req)) } }
+  @Patch('auth/profile') async updateProfile(@Req() req: Request, @Body() body: ProfileDto) {
+    const user = await this.user(req)
+    this.auth.assertSameOrigin(req)
+    if (body.nickname === undefined && body.avatar === undefined) throw new BadRequestException('请提供要修改的昵称或头像')
+    return { user: { ...this.auth.publicUser(user), ...await this.auth.updateProfile(user, body, req) } }
+  }
   @Post('auth/change-password') async changePassword(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: ChangePasswordDto) { const user = await this.user(req, true); await this.auth.changePassword(user, body.password, req, res); return { ok: true } }
   @Get('dashboard') async dashboard(@Req() req: Request) { return this.manager.dashboard(await this.user(req)) }
   @Get('projects') async projects(@Req() req: Request, @Query() query: ProjectQueryDto) { return this.manager.list(await this.user(req), query) }

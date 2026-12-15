@@ -10,8 +10,16 @@ export class RegisterDto {
 export class LoginDto {
   @IsString() @Length(1, 64) username!: string
   @IsString() @Length(1, 128) password!: string
+  @IsOptional() @IsBoolean() remember?: boolean
 }
 export class ChangePasswordDto { @IsString() @Length(12, 128) password!: string }
+export class ProfileDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsOptional() @IsString() @Length(1, 32)
+  nickname?: string
+  @IsOptional() @IsString() @MaxLength(700_000) @Matches(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/)
+  avatar?: string | null
+}
 export class NamedItemDto { @IsString() @Length(1, 180) name!: string; @IsOptional() @IsString() @MaxLength(1000) note?: string }
 
 export class ServiceDto {

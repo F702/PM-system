@@ -4,6 +4,7 @@ import 'element-plus/dist/index.css'
 import './styles.css'
 import './kpi-overrides.css'
 import './responsive.css'
+import './account.css'
 import App from './App.vue'
 import router from './router'
 createApp(App).use(router).use(ElementPlus).mount('#app')
