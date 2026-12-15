@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=projectmanager
-Group=projectmanager
+User=ubuntu
+Group=ubuntu
 WorkingDirectory=/opt/project-manager/current
 EnvironmentFile=/opt/project-manager/shared/.env
 ExecStart=/usr/bin/node /opt/project-manager/current/dist/api/api/main.js
