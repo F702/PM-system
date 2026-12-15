@@ -17,6 +17,11 @@ export class AppController {
   @Get('health/ready') async ready() { await this.prisma.$queryRaw`SELECT 1`; return { ok: true } }
   @Post('auth/register') @HttpCode(201) async register(@Body() body: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) { const user = await this.auth.register(body.username, body.password, req); return { user: await this.auth.login(user.username, body.password, req, res) } }
   @Post('auth/login') @HttpCode(200) async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) { return { user: await this.auth.login(body.username, body.password, req, res, body.remember === true) } }
+  @Get('auth/remembered') async remembered(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-store')
+    const credential = this.auth.rememberedLogin(req, res)
+    return credential ? { remember: true, username: credential.username, password: credential.password } : { remember: false }
+  }
   @Post('auth/logout') @HttpCode(204) async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) { await this.auth.logout(req, res) }
   @Get('auth/me') async me(@Req() req: Request) { return { user: await this.auth.withProfile(await this.user(req)) } }
   @Get('auth/profile') async profile(@Req() req: Request) { return { user: await this.auth.withProfile(await this.user(req)) } }

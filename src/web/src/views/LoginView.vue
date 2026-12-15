@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, post, session, type CurrentUser } from '../api'
+import { ApiError, get, post, session, type CurrentUser } from '../api'
 
 const REMEMBERED_USERNAME_KEY = 'pm.remembered-username'
 const router = useRouter()
@@ -22,8 +22,45 @@ function saveRememberedUsername(value: string, remember: boolean) {
 const username = ref(rememberedUsername())
 const password = ref('')
 const remember = ref(Boolean(username.value))
+const rememberedCredential = ref<{ username: string; password: string } | null>(null)
 const error = ref('')
 const loading = ref(false)
+let edited = false
+
+function markEdited() {
+  edited = true
+}
+
+async function restoreRememberedCredential() {
+  try {
+    const result = await get<{ remember: boolean; username?: string; password?: string }>('/auth/remembered', { quiet401: true })
+    if (!result.remember || !result.username || !result.password) return
+    rememberedCredential.value = { username: result.username, password: result.password }
+    if (edited) {
+      if (username.value.trim().toLowerCase() === result.username.toLowerCase() && !password.value) password.value = result.password
+      return
+    }
+    username.value = result.username
+    password.value = result.password
+    remember.value = true
+  } catch {
+    // Keep the username fallback when the remembered-login endpoint is unavailable.
+  }
+}
+
+function onUsernameInput(event: Event) {
+  markEdited()
+  const saved = rememberedCredential.value
+  if (!saved) return
+  const current = (event.target as HTMLInputElement).value.trim().toLowerCase()
+  if (current === saved.username.toLowerCase()) {
+    if (!password.value) password.value = saved.password
+  } else if (password.value === saved.password) {
+    password.value = ''
+  }
+}
+
+onMounted(restoreRememberedCredential)
 
 async function login() {
   error.value = ''
@@ -62,11 +99,11 @@ async function login() {
         <div class="login-accent" />
         <div class="field-group">
           <label for="login-username">用户名</label>
-          <input id="login-username" v-model.trim="username" class="input" autocomplete="username" required />
+          <input id="login-username" v-model.trim="username" class="input" autocomplete="username" required @input="onUsernameInput" />
         </div>
         <div class="field-group">
           <label for="login-password">密码</label>
-          <input id="login-password" v-model="password" type="password" class="input" autocomplete="current-password" required />
+          <input id="login-password" v-model="password" type="password" class="input" autocomplete="current-password" required @input="markEdited" />
         </div>
         <label class="remember-row">
           <input v-model="remember" type="checkbox" />

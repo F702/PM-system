@@ -5,9 +5,12 @@ import { createHmac, randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
 import { PrismaService } from '../database/prisma.service'
 import { ProfileService, type ProfileUpdate, type ProfileView } from '../profile/profile.service'
+import { openRememberedCredential, sealRememberedCredential } from './remembered-credential'
 import { sessionTtlMs } from './session'
 
 const SESSION_COOKIE = 'pm_session'
+const REMEMBERED_CREDENTIAL_COOKIE = 'pm_remembered_login'
+const REMEMBERED_CREDENTIAL_PATH = '/api/v1/auth'
 type PublicUser = Pick<User, 'id' | 'username' | 'role'>
 export type SessionUser = PublicUser & ProfileView
 
@@ -18,6 +21,7 @@ export class AuthService {
   private hash(token: string) { return createHmac('sha256', process.env.SESSION_SECRET || 'development-only-session-secret').update(token).digest('hex') }
   private isProduction() { return process.env.NODE_ENV === 'production' }
   private cookieOptions(maxAge?: number) { return { httpOnly: true, secure: this.isProduction(), sameSite: 'lax' as const, path: '/', ...(maxAge === undefined ? {} : { maxAge }) } }
+  private rememberedCredentialCookieOptions(maxAge?: number) { return { httpOnly: true, secure: this.isProduction(), sameSite: 'strict' as const, path: REMEMBERED_CREDENTIAL_PATH, ...(maxAge === undefined ? {} : { maxAge }) } }
   private key(req: Request, username: string) { return `${req.ip}|${username.toLowerCase()}` }
   private checkRate(req: Request, username: string) {
     const key = this.key(req, username), now = Date.now(), entry = this.attempts.get(key)
@@ -61,8 +65,21 @@ export class AuthService {
     const token = randomBytes(32).toString('base64url')
     await this.prisma.session.create({ data: { tokenHash: this.hash(token), userId: user.id, expiresAt: new Date(Date.now() + ttl) } })
     res.cookie(SESSION_COOKIE, token, this.cookieOptions(remember ? ttl : undefined))
+    if (remember) {
+      const remembered = sealRememberedCredential({ username: user.username, password, expiresAt: Date.now() + ttl })
+      res.cookie(REMEMBERED_CREDENTIAL_COOKIE, remembered, this.rememberedCredentialCookieOptions(ttl))
+    } else {
+      res.clearCookie(REMEMBERED_CREDENTIAL_COOKIE, this.rememberedCredentialCookieOptions())
+    }
     await this.prisma.auditEvent.create({ data: { userId: user.id, action: 'LOGIN', entityType: 'User', entityId: user.id, ip: req.ip } })
     return this.withProfile(user)
+  }
+  rememberedLogin(req: Request, res: Response) {
+    const token = req.cookies?.[REMEMBERED_CREDENTIAL_COOKIE]
+    if (typeof token !== 'string') return null
+    const credential = openRememberedCredential(token)
+    if (!credential) res.clearCookie(REMEMBERED_CREDENTIAL_COOKIE, this.rememberedCredentialCookieOptions())
+    return credential
   }
   async requireUser(req: Request): Promise<PublicUser> {
     const token = req.cookies?.[SESSION_COOKIE]
@@ -79,7 +96,7 @@ export class AuthService {
     if (origin && appOrigin && origin !== appOrigin) throw new ForbiddenException('请求来源不受信任')
   }
   async logout(req: Request, res: Response) { const token = req.cookies?.[SESSION_COOKIE]; if (typeof token === 'string') await this.prisma.session.deleteMany({ where: { tokenHash: this.hash(token) } }); res.clearCookie(SESSION_COOKIE, this.cookieOptions()) }
-  async changePassword(user: PublicUser, password: string, req: Request, res: Response) { this.requireWritable(user); const hash = await argon2.hash(password, { type: argon2.argon2id }); await this.prisma.$transaction([this.prisma.user.update({ where: { id: user.id }, data: { passwordHash: hash } }), this.prisma.session.deleteMany({ where: { userId: user.id } }), this.prisma.auditEvent.create({ data: { userId: user.id, action: 'CHANGE_PASSWORD', entityType: 'User', entityId: user.id, ip: req.ip } })]); res.clearCookie(SESSION_COOKIE, this.cookieOptions()) }
+  async changePassword(user: PublicUser, password: string, req: Request, res: Response) { this.requireWritable(user); const hash = await argon2.hash(password, { type: argon2.argon2id }); await this.prisma.$transaction([this.prisma.user.update({ where: { id: user.id }, data: { passwordHash: hash } }), this.prisma.session.deleteMany({ where: { userId: user.id } }), this.prisma.auditEvent.create({ data: { userId: user.id, action: 'CHANGE_PASSWORD', entityType: 'User', entityId: user.id, ip: req.ip } })]); res.clearCookie(SESSION_COOKIE, this.cookieOptions()); res.clearCookie(REMEMBERED_CREDENTIAL_COOKIE, this.rememberedCredentialCookieOptions()) }
   publicUser(user: Pick<User, 'id' | 'username' | 'role'>): PublicUser { return { id: user.id, username: user.username, role: user.role } }
   async profileFor(user: PublicUser): Promise<ProfileView> { return this.profiles.get(user.id, user.username) }
   async withProfile(user: Pick<User, 'id' | 'username' | 'role'>): Promise<SessionUser> { return { ...this.publicUser(user), ...await this.profileFor(this.publicUser(user)) } }
