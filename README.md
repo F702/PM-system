@@ -10,7 +10,7 @@ Vue 3 + NestJS + PostgreSQL 的单体应用。演示账户 `admin/admin` 是服�
 
 ## 生产发布（Ubuntu）
 
-1. 安装 Node.js LTS、PostgreSQL、Nginx、Certbot；创建 `projectmanager` 非 root 用户和 `/opt/project-manager/{releases,current,shared}`。
+1. 安装 Node.js LTS、PostgreSQL、Nginx、Certbot；确保发布/运行用户 `ubuntu` 拥有 `/opt/project-manager/{releases,current,shared}`。
 2. 将仓库发布到新 release，复制 `.env.example` 至 `/opt/project-manager/shared/.env` 并填入真实值。文件权限必须是 `600`。
 3. 在 release 内执行 `npm ci --omit=dev` 前先执行构建依赖安装；推荐发布流程为 `npm ci && npm run prisma:generate && npm run build && npm prune --omit=dev && npm run prisma:migrate && npm run db:seed`。
 4. 将 `deploy/systemd/project-manager-api.service` 安装至 `/etc/systemd/system/`，并执行 `systemctl daemon-reload && systemctl enable --now project-manager-api`。
